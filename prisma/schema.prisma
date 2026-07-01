@@ -1,0 +1,161 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  STAFF
+}
+
+enum RoomStatus {
+  AVAILABLE
+  OCCUPIED
+  MAINTENANCE
+}
+
+enum BookingStatus {
+  PENDING
+  APPROVED
+  CANCELLED
+  COMPLETED
+}
+
+enum PaymentStatus {
+  UNPAID
+  PAID
+}
+
+model User {
+  id          String   @id @default(cuid())
+  name        String
+  email       String   @unique
+  password    String
+  role        Role     @default(STAFF)
+  permissions String?  // JSON array: ["rooms","bookings","employees",...]
+  createdAt   DateTime @default(now())
+
+  @@map("users")
+}
+
+model Room {
+  id            String     @id @default(cuid())
+  roomNumber    String     @unique
+  roomType      String
+  pricePerNight Float
+  status        RoomStatus @default(AVAILABLE)
+  description   String?
+  imageUrl      String?
+  createdAt     DateTime   @default(now())
+  bookings      Booking[]
+
+  @@map("rooms")
+}
+
+model Booking {
+  id            String        @id @default(cuid())
+  bookingCode   String        @unique
+  customerName  String
+  phone         String
+  checkInDate   DateTime
+  checkOutDate  DateTime
+  totalPrice    Float
+  discountAmount Float        @default(0)
+  finalPrice    Float?
+  status        BookingStatus @default(PENDING)
+  paymentStatus PaymentStatus @default(UNPAID)
+  slipUrl       String?
+  roomId        String
+  room          Room          @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  customerId    String?
+  customer      Customer?     @relation(fields: [customerId], references: [id])
+  promotionId   String?
+  logs          BookingLog[]
+  createdAt     DateTime      @default(now())
+
+  @@map("bookings")
+}
+
+model Customer {
+  id         String    @id @default(cuid())
+  name       String
+  phone      String    @unique
+  email      String?
+  visitCount Int       @default(0)
+  tier       String    @default("NORMAL") // NORMAL, SILVER, GOLD, VIP
+  note       String?
+  bookings   Booking[]
+  createdAt  DateTime  @default(now())
+
+  @@map("customers")
+}
+
+model Promotion {
+  id            String   @id @default(cuid())
+  name          String
+  discountType  String   // PERCENT, FIXED
+  discountValue Float
+  minVisits     Int      @default(0)
+  tier          String?  // null = all tiers
+  isActive      Boolean  @default(true)
+  startDate     DateTime
+  endDate       DateTime
+  createdAt     DateTime @default(now())
+
+  @@map("promotions")
+}
+
+model Employee {
+  id          String       @id @default(cuid())
+  name        String
+  position    String
+  phone       String
+  salary      Float
+  startDate   DateTime
+  isActive    Boolean      @default(true)
+  createdAt   DateTime     @default(now())
+  attendances Attendance[]
+
+  @@map("employees")
+}
+
+model Attendance {
+  id         String    @id @default(cuid())
+  employeeId String
+  employee   Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  date       DateTime
+  checkIn    DateTime?
+  checkOut   DateTime?
+  status     String    @default("PRESENT")
+  createdAt  DateTime  @default(now())
+
+  @@map("attendances")
+}
+
+model Expense {
+  id          String   @id @default(cuid())
+  title       String
+  category    String
+  amount      Float
+  description String?
+  date        DateTime
+  createdAt   DateTime @default(now())
+
+  @@map("expenses")
+}
+
+model BookingLog {
+  id        String   @id @default(cuid())
+  bookingId String
+  booking   Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  action    String   // CHECKIN, CHECKOUT, CANCEL, APPROVE, NO_SHOW, CREATE
+  note      String?
+  createdBy String?
+  createdAt DateTime @default(now())
+
+  @@map("booking_logs")
+}
